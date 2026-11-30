@@ -96,6 +96,7 @@ export class AudioAnalysis {
     this.onset = 0;
     this.envelope = 0;
     this.signalAge = 0;
+    this.lastAudible = -Infinity;
     this.active = false;
     this.beats = 0;
     this.lastBeat = -Infinity;
@@ -135,15 +136,30 @@ export class AudioAnalysis {
     bass /= 12;
     this.level = mean;
     this.bass = bass;
-    const audible = fresh && (rawMean > 0.012 || bass > 0.035);
-    this.signalAge = audible ? this.signalAge + dt : Math.max(0, this.signalAge - dt * 3);
-    this.active = audible && this.signalAge >= 360;
+    // Separate the UI session from instantaneous sound. Game effects and quiet
+    // passages must not swap the console/portrait on every silent callback.
+    // Use a lower exit threshold and 1.8 s release, shared by every consumer.
+    const audible =
+      fresh && (rawMean > (this.active ? 0.008 : 0.012) || bass > (this.active ? 0.025 : 0.035));
+    const arriving = now - this.lastSample < 120;
+    if (audible) this.lastAudible = this.lastSample;
+    if (!this.active) {
+      // A single buffered packet is not sustained audio, even while its spectrum
+      // is fading. Require live callbacks throughout the attack period.
+      this.signalAge = audible && arriving ? this.signalAge + dt : 0;
+      if (this.signalAge >= 360) this.active = true;
+    } else if (now - this.lastAudible >= 1800) {
+      this.active = false;
+      this.signalAge = 0;
+    }
     const onset = Math.max(0, bass - this.previousBass);
     this.previousBass = bass;
     this.average += (bass - this.average) * (1 - Math.exp(-dt / 950));
     this.envelope *= Math.exp(-dt / 260);
     if (
       this.active &&
+      audible &&
+      arriving &&
       bass > 0.035 &&
       bass > this.average * 1.18 &&
       onset > 0.012 &&
@@ -157,7 +173,7 @@ export class AudioAnalysis {
       this.envelope = clamp(0.45 + bass * 1.6);
       this.onset = onset;
     }
-    const strength = this.active ? clamp(mean * 3.5 + bass * 0.4) : 0;
+    const strength = this.active && audible ? clamp(mean * 3.5 + bass * 0.4) : 0;
     // A beat gives a soft alternating lean; between beats it eases back, rather
     // than deforming the torso or continuing a free-running dance in silence.
     const targetSway = this.active ? this.direction * this.envelope * strength : 0;

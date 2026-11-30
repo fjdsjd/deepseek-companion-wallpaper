@@ -1,6 +1,6 @@
 {
   "name": "deepseek-companion-wallpaper",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "description": "图鲸鲸数字生命控制台：带有拖拽互动、学习计时和音乐律动的网页壁纸",
   "private": true,
   "type": "module",
@@ -26,7 +26,8 @@
     "check": "npm run check:format && npm test && npm run build",
     "test:voice": "python tests/browser/voice.py",
     "test:renderer": "python tests/browser/renderer.py",
-    "test:pinch": "python tests/browser/pinch.py"
+    "test:pinch": "python tests/browser/pinch.py",
+    "test:audio": "python tests/browser/audio.py"
   },
   "devDependencies": {
     "esbuild": "0.25.12",

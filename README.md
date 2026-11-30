@@ -112,6 +112,7 @@ npm run test:browser
 npm run test:voice
 npm run test:renderer
 npm run test:pinch
+npm run test:audio
 ```
 
 测试会使用真实鼠标拖拽输入、模拟宿主音频回调，并把报告与截图写入 `test-results/browser/`。Wallpaper Engine 的实际桌面输入和音频仍应在宿主中复查。

@@ -39,7 +39,7 @@ const audioAnalysis = new AudioAnalysis(),
   musicEffects = new MusicEffects($('musicEffects'));
 const audioHost = window.__deepseekAudioHost || { audio: false, media: false };
 let musicListening = false,
-  musicPortraitUntil = 0;
+  lastMusicCaptionAt = -Infinity;
 let hostInitialized = false,
   hostStored = {},
   hadStoredSettings = false;
@@ -127,7 +127,7 @@ const companion = new Companion(activeNow, (snapshot, reason) => {
   updateEmotion();
   log(reason, `state="${snapshot.state}" pinch=${snapshot.pinchCount}`);
 });
-function updateEmotion() {
+function updateEmotion(announce = true) {
   const s = companion.state,
     mood = companion.pinchMood,
     l = mood
@@ -144,7 +144,7 @@ function updateEmotion() {
   $('emotionValue').textContent = l[0];
   $('emotionCode').textContent = l[1];
   $('emotionDescription').textContent = l[3];
-  if (s !== 'feeding') showCaption(l[2]);
+  if (announce && s !== 'feeding') showCaption(l[2]);
   $('recognitionState').textContent = l[1];
   $('alertFlag').textContent = ['crying', 'asking_hug', 'study_tired'].includes(s) ? '!' : '·';
   $('alertFlag').setAttribute('aria-label', l[0]);
@@ -326,7 +326,6 @@ function updatePause() {
     pausedAt = null;
     lastDraw = 0;
     audioAnalysis.reset();
-    musicPortraitUntil = 0;
   }
   if (!paused && ready) frameLoop.start();
   $('runState').textContent = paused ? 'HOLD' : 'RUN';
@@ -692,18 +691,20 @@ function animate(time) {
   const pinchMood = companion.pinchMood;
   const audio = audioAnalysis.step(time, { sensitivity: settings.musicSensitivity / 100 }),
     allowed = listeningAllowed(companion.state, systemMedia);
-  if (audio.active && allowed) musicPortraitUntil = time + 1000;
-  if (!allowed) musicPortraitUntil = 0;
   // Ignore our own voice in host loopback: do not turn speech into a music
   // transition which would replace its bubble and cut the clip short.
   const listening =
-    (dialogueVoice.suppressLoopback ? musicListening : audio.active || time < musicPortraitUntil) &&
+    (dialogueVoice.suppressLoopback ? musicListening : audio.active) &&
     allowed &&
     (settings.showMusic || settings.musicMotion || settings.musicEffects);
   if (listening !== musicListening) {
     musicListening = listening;
     $('room').dataset.listening = String(listening);
-    updateEmotion();
+    // Passive audio changes must not keep restarting the white subtitle fade.
+    // Touch/feeding/study responses still announce immediately as before.
+    const announce = listening && time - lastMusicCaptionAt >= 15000;
+    if (announce) lastMusicCaptionAt = time;
+    updateEmotion(announce);
   }
   const music =
     settings.musicMotion && allowed && !reduced ? { sway: audio.sway, bob: audio.bob } : null;

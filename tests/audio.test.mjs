@@ -74,6 +74,48 @@ test('pausing freezes analysis and a restart cannot reuse stale frequency data',
   assert.equal(audio.active, false);
   assert.equal(audio.level, 0);
 });
+
+test('intermittent game audio keeps one session while silent frames stop motion', () => {
+  for (const fps of [15, 30, 60]) {
+    for (const missing of [false, true]) {
+      const audio = new AudioAnalysis();
+      const transitions = [];
+      let previous = false;
+      for (let t = 0; t < 10500; t += 1000 / fps) {
+        const sounding = t % 2100 < 700;
+        if (sounding || !missing) audio.ingest(new Array(128).fill(sounding ? 0.15 : 0), t);
+        audio.step(t);
+        if (audio.active !== previous) transitions.push(audio.active);
+        previous = audio.active;
+      }
+      assert.deepEqual(transitions, [true], `${fps} FPS, missing=${missing}`);
+      const beats = audio.beats;
+      for (let t = 10500; t < 14500; t += 1000 / fps) audio.step(t);
+      assert.equal(audio.active, false);
+      assert.equal(audio.beats, beats);
+      assert.ok(audio.level < 0.001 && Math.abs(audio.sway) < 0.001 && audio.bob < 0.001);
+    }
+  }
+});
+
+test('near-threshold sound does not flap and one stale packet cannot start a session', () => {
+  const audio = new AudioAnalysis();
+  for (let t = 0; t < 1000; t += 33) {
+    audio.ingest(new Array(128).fill(0.02), t);
+    audio.step(t);
+  }
+  for (let t = 1000; t < 5000; t += 33) {
+    audio.ingest(new Array(128).fill(t % 100 < 50 ? 0.011 : 0.013), t);
+    audio.step(t);
+    assert.equal(audio.active, true);
+  }
+  audio.reset();
+  audio.ingest(new Array(128).fill(0.9), 0);
+  for (let t = 0; t < 3000; t += 33) {
+    audio.step(t);
+    assert.equal(audio.active, false);
+  }
+});
 test('music uses a rigid bounded body pose and yields to every touch, meal, study and emotional state', () => {
   for (const state of [
     'feeding',
