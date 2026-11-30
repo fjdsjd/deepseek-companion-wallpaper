@@ -169,15 +169,27 @@ def main():
                 check("host resume restarts animation", page.evaluate("window.frameRequests") > frame_requests)
 
                 page.evaluate("window.mockHost.status({enabled:true}); window.mockHost.properties({title:'音乐回调测试',artist:'测试输入',contentType:'music'}); window.mockHost.playback({state:'playing'});")
-                page.evaluate("""async () => {
-                  for (let i=0; i<30; i++) {
-                    window.mockHost.audio(Array(128).fill(i%6<2 ? .45 : .08));
-                    await new Promise(resolve => setTimeout(resolve,50));
-                  }
+                # Keep the simulated player running while the lazily loaded
+                # portrait becomes ready. A finite burst can expire during slow
+                # software rendering before separate diagnostic reads finish.
+                page.evaluate("""() => {
+                  let i=0;
+                  window.audioPump=setInterval(() => {
+                    window.mockHost.audio(Array(128).fill(i++%6<2 ? .45 : .08));
+                  },50);
                 }""")
-                check("audio callbacks show music portrait and spectrum", diag("music.listening") and diag("frame") == "listening" and page.locator("#musicPanel").is_visible())
-                check("media callback displays title", page.locator("#trackTitle").inner_text() == "音乐回调测试")
-                page.screenshot(path=str(OUT / "music.png"))
+                try:
+                    listening_ready = """__deepseek.music.listening &&
+                      __deepseek.frame === 'listening' &&
+                      !document.querySelector('#musicPanel').hidden"""
+                    page.wait_for_function(listening_ready, timeout=30000)
+                    check("audio callbacks show music portrait and spectrum", page.evaluate(listening_ready))
+                    check("media callback displays title", page.locator("#trackTitle").inner_text() == "音乐回调测试")
+                    page.screenshot(path=str(OUT / "music.png"))
+                finally:
+                    evidence = page.evaluate("({music:__deepseek.music,frame:__deepseek.frame,fps:__deepseek.fps,state:__deepseek.state})")
+                    (OUT / "music-diagnostics.json").write_text(json.dumps(evidence, ensure_ascii=False, indent=2), encoding="utf-8")
+                    page.evaluate("clearInterval(window.audioPump)")
                 page.evaluate("window.mockHost.playback({state:'stopped'})")
                 page.wait_for_timeout(1500)
 

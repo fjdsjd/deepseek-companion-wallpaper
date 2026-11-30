@@ -54,7 +54,14 @@ def main():
                   await new Promise(r=>setTimeout(r,33));
                 }
               };
-              await pump(900,.18);
+              window.seedAudio=setInterval(()=>sendAudio(Array(128).fill(.18)),33);
+            }""")
+            try:
+                page.wait_for_function("__deepseek.music.listening && __deepseek.frame==='listening' && !document.querySelector('#musicPanel').hidden")
+                check('sustained audio enters listening before observing interruptions', page.evaluate('__deepseek.music.listening'))
+            finally:
+                page.evaluate('clearInterval(seedAudio)')
+            page.evaluate("""() => {
               window.flips={panel:0,portrait:0,caption:0};
               const watch=(selector,options,key)=>new MutationObserver(records=>flips[key]+=records.length)
                 .observe(document.querySelector(selector),options);
