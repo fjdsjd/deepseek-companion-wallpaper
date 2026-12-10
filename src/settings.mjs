@@ -9,7 +9,7 @@ export const DEFAULTS = Object.freeze({
   mouseTracking: true,
   enablePet: true,
   enablePinch: true,
-  idleEasterEggEnabled: true,
+  idleEasterEggEnabled: false,
   idleEasterEggChance: 50,
   infoSide: 'left',
   characterScale: 100,
@@ -60,16 +60,33 @@ export function normalizeSettings(input = {}) {
   }
   return out;
 }
+export function hasCurrentEasterEggPreference() {
+  try {
+    return (
+      JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')?.idleEasterEggPreferenceVersion === 1
+    );
+  } catch {
+    return false;
+  }
+}
 export function readSettings() {
   try {
-    return normalizeSettings(JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'));
+    const stored = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
+    const settings = normalizeSettings(stored);
+    // 1.4.3 automatically persisted the enabled default. Retire that value
+    // once; subsequent explicit choices are saved with the new preference marker.
+    if (stored.idleEasterEggPreferenceVersion !== 1) settings.idleEasterEggEnabled = false;
+    return settings;
   } catch {
     return { ...DEFAULTS };
   }
 }
 export function saveSettings(settings) {
   try {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    localStorage.setItem(
+      SETTINGS_KEY,
+      JSON.stringify({ ...settings, idleEasterEggPreferenceVersion: 1 }),
+    );
     return true;
   } catch {
     return false;

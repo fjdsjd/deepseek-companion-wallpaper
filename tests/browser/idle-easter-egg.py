@@ -45,7 +45,7 @@ def main():
                 page.on('pageerror', lambda e: errors.append(str(e)))
                 page.on('request', lambda r: requests.append(r.url))
                 page.add_init_script("""
-                  localStorage.setItem('deepseek-room.standalone.settings.v1', JSON.stringify({idleEasterEggChance:100,voiceEnabled:false,showChatter:false,motion:0,mouseTracking:false}));
+                  localStorage.setItem('deepseek-room.standalone.settings.v1', JSON.stringify({idleEasterEggEnabled:true,idleEasterEggPreferenceVersion:1,idleEasterEggChance:100,voiceEnabled:false,showChatter:false,motion:0,mouseTracking:false}));
                   window.wallpaperRegisterAudioListener=cb=>window.sendAudio=cb;
                 """)
                 if mode == 'fallback':
@@ -121,7 +121,7 @@ def main():
                 check(mode + ': no unhandled errors', not errors)
                 page.close()
             page = browser.new_page()
-            page.add_init_script("localStorage.setItem('deepseek-room.standalone.settings.v1',JSON.stringify({idleEasterEggChance:100,voiceEnabled:false,motion:0}));")
+            page.add_init_script("localStorage.setItem('deepseek-room.standalone.settings.v1',JSON.stringify({idleEasterEggEnabled:true,idleEasterEggPreferenceVersion:1,idleEasterEggChance:100,voiceEnabled:false,motion:0}));")
             page.route('**/idle_moss.png', lambda route: route.abort())
             page.goto(f'http://127.0.0.1:{server.server_port}/?test=1',wait_until='networkidle')
             page.wait_for_function('__deepseek?.ready && __deepseek.idleEasterEgg.nextInMs!==null')
@@ -133,7 +133,7 @@ def main():
             page.wait_for_function('!__deepseek.idleEasterEgg.active')
             page.close()
             page = browser.new_page()
-            page.add_init_script("if(!localStorage.getItem('deepseek-room.standalone.settings.v1'))localStorage.setItem('deepseek-room.standalone.settings.v1',JSON.stringify({idleEasterEggChance:100,voiceEnabled:false,showChatter:false}));")
+            page.add_init_script("if(!localStorage.getItem('deepseek-room.standalone.settings.v1'))localStorage.setItem('deepseek-room.standalone.settings.v1',JSON.stringify({idleEasterEggEnabled:true,idleEasterEggPreferenceVersion:1,idleEasterEggChance:100,voiceEnabled:false,showChatter:false}));")
             page.goto(f'http://127.0.0.1:{server.server_port}/?test=1', wait_until='networkidle')
             page.wait_for_function('__deepseek?.ready && __deepseek.idleEasterEgg.nextInMs!==null')
             page.evaluate('__deepseek.advance(__deepseek.idleEasterEgg.nextInMs+1)')
@@ -157,6 +157,28 @@ def main():
             page.evaluate('__deepseek.advance(1000000)')
             check('zero probability disables scheduling', page.evaluate('!__deepseek.idleEasterEgg.active && __deepseek.idleEasterEgg.nextInMs===null'))
             page.close()
+            for legacy in [False, True]:
+                page = browser.new_page()
+                if legacy:
+                    page.add_init_script("if(!localStorage.getItem('deepseek-room.standalone.settings.v1'))localStorage.setItem('deepseek-room.standalone.settings.v1',JSON.stringify({idleEasterEggEnabled:true,idleEasterEggChance:35,voiceEnabled:false,voiceVolume:22,studyMinutes:40}));")
+                page.goto(f'http://127.0.0.1:{server.server_port}/?test=1', wait_until='networkidle')
+                page.wait_for_function('__deepseek?.ready')
+                check(f'default off with legacy settings={legacy}', page.evaluate('!__deepseek.settings.idleEasterEggEnabled'))
+                page.evaluate("wallpaperPropertyListener.applyUserProperties({idleeastereggenabled:{value:true},showconsole:{value:true},showclock:{value:true},showparticles:{value:true},showmusic:{value:true},musicmotion:{value:true},musiceffects:{value:true},mealeffects:{value:true}})")
+                page.evaluate('__deepseek.advance(1000000)')
+                check(f'old full host batch cannot re-enable default, legacy={legacy}', page.evaluate('!__deepseek.settings.idleEasterEggEnabled && __deepseek.idleEasterEgg.nextInMs===null'))
+                if legacy:
+                    check('migration preserves other preferences', page.evaluate('__deepseek.settings.voiceVolume===22 && __deepseek.settings.studyMinutes===40 && __deepseek.settings.idleEasterEggChance===35'))
+                page.locator('#settingsButton').click()
+                check('Halloween delay explanation appears in settings', '万圣节' in page.locator('#easterEggHelp').inner_text() and '默认关闭' in page.locator('#easterEggHelp').inner_text())
+                page.locator('[data-setting=idleEasterEggEnabled]').check()
+                page.reload(wait_until='networkidle')
+                page.wait_for_function('__deepseek?.ready')
+                check(f'new explicit opt-in survives reload, legacy={legacy}', page.evaluate('__deepseek.settings.idleEasterEggEnabled'))
+                page.locator('#settingsButton').click()
+                page.locator('#resetSettings').click()
+                check('restore defaults turns cameo off', not page.locator('[data-setting=idleEasterEggEnabled]').is_checked())
+                page.close()
             browser.close()
     finally:
         server.shutdown()

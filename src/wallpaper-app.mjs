@@ -5,7 +5,13 @@ import { FEED_FRAMES, FEED_LAYERS, feedingPose } from './feeding.mjs';
 import { MealEffects } from './meal-effects.mjs';
 import { AudioAnalysis, SystemMedia, listeningAllowed } from './audio.mjs';
 import { MusicView, MusicEffects } from './music-view.mjs';
-import { DEFAULTS, normalizeSettings, readSettings, saveSettings } from './settings.mjs';
+import {
+  DEFAULTS,
+  normalizeSettings,
+  readSettings,
+  saveSettings,
+  hasCurrentEasterEggPreference,
+} from './settings.mjs';
 import { Dialogue } from './dialogue.mjs';
 import { DIALOGUE_LABELS } from './dialogue-bank.mjs';
 import { DialogueVoice } from './dialogue-voice.mjs';
@@ -20,6 +26,7 @@ import { IdleEasterEgg, idleEasterEggAllowed } from './idle-easter-egg.mjs';
 const $ = (id) => document.getElementById(id),
   clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const settings = readSettings();
+const hadEasterEggPreference = hasCurrentEasterEggPreference();
 const nodeReadout = create550WReadout($);
 const screenLayout = createScreenLayout(() => settings);
 const dialogue = new Dialogue({
@@ -305,6 +312,12 @@ function wallpaperUser(props) {
   for (const [name, key] of Object.entries(map))
     if (props[name] && Object.hasOwn(props[name], 'value')) {
       const value = props[name].value;
+      // A first full host batch may still contain 1.4.3's saved default=true.
+      // Later deliberate host or in-wallpaper changes remain fully supported.
+      if (initialFull && key === 'idleEasterEggEnabled' && !hadEasterEggPreference) {
+        hostStored[key] = value;
+        continue;
+      }
       // Initial host defaults must not erase settings changed inside the wallpaper.
       if (
         !initialFull ||

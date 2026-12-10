@@ -197,8 +197,8 @@
   },
   "idleeastereggenabled": {
     "type": "bool",
-    "text": "红眼待机彩蛋",
-    "value": true,
+    "text": "红眼待机彩蛋（延期的万圣节彩蛋，默认关闭）",
+    "value": false,
     "index": 26
   },
   "idleeastereggchance": {

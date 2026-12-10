@@ -81,7 +81,7 @@ test('a successful probability roll displays the cameo and settings reject inval
   const egg = new IdleEasterEgg(() => 0.25);
   egg.step(0, true, 50);
   assert.equal(egg.step(240000, true, 50), true);
-  assert.equal(DEFAULTS.idleEasterEggEnabled, true);
+  assert.equal(DEFAULTS.idleEasterEggEnabled, false);
   assert.equal(DEFAULTS.idleEasterEggChance, 50);
   assert.equal(normalizeSettings({ idleEasterEggChance: 200 }).idleEasterEggChance, 100);
   assert.equal(normalizeSettings({ idleEasterEggChance: -1 }).idleEasterEggChance, 0);
@@ -92,4 +92,42 @@ test('a successful probability roll displays the cameo and settings reject inval
   );
   assert.equal(normalizeSettings({ idleEasterEggChance: NaN }).idleEasterEggChance, 50);
   assert.equal(normalizeSettings({ idleEasterEggEnabled: false }).idleEasterEggEnabled, false);
+});
+
+test('new installs and old saved defaults start off, later opt-in survives reload', async () => {
+  const { readSettings, saveSettings, hasCurrentEasterEggPreference } = await import(
+    '../src/settings.mjs'
+  );
+  const previous = globalThis.localStorage;
+  let stored = null;
+  globalThis.localStorage = {
+    getItem: () => stored,
+    setItem: (_key, value) => {
+      stored = value;
+    },
+  };
+  try {
+    assert.equal(readSettings().idleEasterEggEnabled, false);
+    stored = JSON.stringify({
+      idleEasterEggEnabled: true,
+      idleEasterEggChance: 35,
+      voiceVolume: 22,
+      studyMinutes: 40,
+    });
+    const migrated = readSettings();
+    assert.equal(migrated.idleEasterEggEnabled, false);
+    assert.equal(migrated.idleEasterEggChance, 35);
+    assert.equal(migrated.voiceVolume, 22);
+    assert.equal(migrated.studyMinutes, 40);
+    assert.equal(hasCurrentEasterEggPreference(), false);
+    assert.equal(saveSettings({ ...migrated, idleEasterEggEnabled: true }), true);
+    assert.equal(hasCurrentEasterEggPreference(), true);
+    assert.equal(readSettings().idleEasterEggEnabled, true);
+    stored = 'invalid json';
+    assert.equal(hasCurrentEasterEggPreference(), false);
+    assert.equal(readSettings().idleEasterEggEnabled, false);
+  } finally {
+    if (previous === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = previous;
+  }
 });
