@@ -194,5 +194,21 @@
     "step": 1,
     "precision": 0,
     "index": 25
+  },
+  "idleeastereggenabled": {
+    "type": "bool",
+    "text": "红眼待机彩蛋",
+    "value": true,
+    "index": 26
+  },
+  "idleeastereggchance": {
+    "type": "slider",
+    "text": "待机彩蛋触发几率（每次等待结束，%）",
+    "value": 50,
+    "min": 0,
+    "max": 100,
+    "step": 1,
+    "precision": 0,
+    "index": 27
   }
 }

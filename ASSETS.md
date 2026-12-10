@@ -24,6 +24,8 @@
 
 表中角色路径均相对于 `public/assets/`。各角色图层使用一致的画布和锚点，替换方式见 [开发说明](docs/DEVELOPMENT.md)。
 
+`character/idle_moss.png` 是用户提供的红色机械眼待机彩蛋原图（1254 × 1254，RGB）。保留原文件，在运行时只合成眼部，身体及透明边缘使用 `idle.png`，不将原图白底显示到壁纸中。许可范围与上述视觉素材一致。
+
 ## 字体
 
 - Barlow Condensed Regular / Medium：Copyright 2017 The Barlow Project Authors，来源信息保留于 [BarlowCondensed-OFL.txt](public/assets/fonts/BarlowCondensed-OFL.txt)。

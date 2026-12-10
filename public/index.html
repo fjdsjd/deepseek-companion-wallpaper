@@ -310,6 +310,26 @@
                 >动作幅度 <output data-value="motion"></output
                 ><input type="range" min="0" max="100" data-setting="motion" /></label
             ></fieldset>
+            <fieldset id="easterEggSettings">
+              <legend>待机小彩蛋</legend>
+              <label class="setting-row"
+                >红眼待机彩蛋<input type="checkbox" data-setting="idleEasterEggEnabled" /><i></i
+              ></label>
+              <label class="range-row"
+                >每次触发几率 <output data-value="idleEasterEggChance"></output
+                ><input
+                  type="range"
+                  min="0"
+                  max="100"
+                  step="1"
+                  data-setting="idleEasterEggChance"
+                  aria-describedby="easterEggHelp"
+              /></label>
+              <p id="easterEggHelp" class="settings-note"
+                >连续安静待机 3–7 分钟后，按此几率尝试出现一次，持续 6–9 秒。默认 50%；0%
+                不出现，100% 每次等待结束都会出现。关闭后立即恢复普通待机。</p
+              >
+            </fieldset>
             <fieldset id="studySettings"
               ><legend>陪她看书</legend
               ><label class="range-row"

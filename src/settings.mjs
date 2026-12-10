@@ -9,6 +9,8 @@ export const DEFAULTS = Object.freeze({
   mouseTracking: true,
   enablePet: true,
   enablePinch: true,
+  idleEasterEggEnabled: true,
+  idleEasterEggChance: 50,
   infoSide: 'left',
   characterScale: 100,
   brightness: 88,
@@ -38,6 +40,7 @@ export function normalizeSettings(input = {}) {
     ['chatterInterval', 15, 180],
     ['studyMinutes', 1, 120],
     ['voiceVolume', 0, 100],
+    ['idleEasterEggChance', 0, 100],
   ]) {
     const value = input[key];
     if (

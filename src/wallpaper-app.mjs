@@ -16,6 +16,7 @@ import { SETTINGS_KEY, HOST_KEY } from './storage-keys.mjs';
 import { create550WReadout } from './550w-telemetry.mjs';
 import { createFrameLoop } from './frame-loop.mjs';
 import { textIfChanged } from './dom-update.mjs';
+import { IdleEasterEgg, idleEasterEggAllowed } from './idle-easter-egg.mjs';
 const $ = (id) => document.getElementById(id),
   clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const settings = readSettings();
@@ -54,6 +55,7 @@ let pausedAt = null,
   hostFps = 60;
 const activeNow = () => (pausedAt ?? Date.now()) - pausedTotal + testOffset;
 const sessionStart = activeNow();
+const idleEasterEgg = new IdleEasterEgg();
 let renderer,
   ready = false,
   drag = null,
@@ -124,6 +126,9 @@ const labels = {
   feeding: ['开心吃饭中', 'EATING', '饭来啦！(๑´ڡ`๑)', '小口啊呜，不许饭粒逃走。'],
 };
 const companion = new Companion(activeNow, (snapshot, reason) => {
+  // A fast press/release can complete between two animation frames. Reset on
+  // the actual transition too, so even that short interaction ends the cameo.
+  if (!idleEasterEggAllowed(snapshot, musicListening)) idleEasterEgg.reset();
   updateEmotion();
   log(reason, `state="${snapshot.state}" pinch=${snapshot.pinchCount}`);
 });
@@ -230,6 +235,7 @@ function updateFeeding() {
 }
 function applySettings(patch = {}, persist = true) {
   Object.assign(settings, normalizeSettings({ ...settings, ...patch }));
+  if (!settings.idleEasterEggEnabled || settings.idleEasterEggChance === 0) idleEasterEgg.reset();
   companion.studyDurationMs = settings.studyMinutes * 60 * 1000;
   document.documentElement.style.setProperty('--character-scale', settings.characterScale / 100);
   document.documentElement.style.setProperty('--brightness', settings.brightness / 100);
@@ -276,6 +282,8 @@ function wallpaperUser(props) {
     mousetracking: 'mouseTracking',
     enablepet: 'enablePet',
     enablepinch: 'enablePinch',
+    idleeastereggenabled: 'idleEasterEggEnabled',
+    idleeastereggchance: 'idleEasterEggChance',
     infoside: 'infoSide',
     characterscale: 'characterScale',
     brightness: 'brightness',
@@ -708,6 +716,12 @@ function animate(time) {
   }
   const music =
     settings.musicMotion && allowed && !reduced ? { sway: audio.sway, bob: audio.bob } : null;
+  const idleVariant = idleEasterEgg.step(
+    activeNow(),
+    settings.idleEasterEggEnabled &&
+      idleEasterEggAllowed(companion, listening, !$('settingsOverlay').hidden),
+    settings.idleEasterEggChance,
+  );
   renderer.draw(time, companion.state, {
     dt,
     motion,
@@ -717,6 +731,7 @@ function animate(time) {
     meal,
     music,
     listening,
+    idleVariant,
     pinchMood,
     cryingPinch: companion.cryingPinch,
     gestureBase: companion.gesture?.previous,
@@ -809,6 +824,9 @@ Object.defineProperty(diagnostics, 'voice', { get: () => dialogueVoice.snapshot 
 Object.defineProperty(diagnostics, 'layout', { get: () => screenLayout.snapshot });
 Object.defineProperty(diagnostics, 'edition', { value: 'standalone' });
 Object.defineProperty(diagnostics, 'resources', { get: () => renderer?.cache.stats });
+Object.defineProperty(diagnostics, 'idleEasterEgg', {
+  get: () => idleEasterEgg.snapshot(activeNow()),
+});
 Object.defineProperty(diagnostics, 'rendererError', { get: () => renderer?.fallbackReason || '' });
 if (new URLSearchParams(location.search).get('test') === '1')
   diagnostics.advance = (ms) => {

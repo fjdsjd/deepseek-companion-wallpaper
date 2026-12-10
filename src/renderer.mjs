@@ -135,9 +135,14 @@ void main(){
   }
   gl_FragColor=vec4(alpha>.001?rgb/alpha:vec3(0.0),alpha);
 }`;
-const portraitKind = (frame) => (frame === 'blink' ? 1 : frame.startsWith('feeding_') ? 2 : 0);
+const portraitKind = (frame) =>
+  ['blink', 'idle_moss'].includes(frame) ? 1 : frame.startsWith('feeding_') ? 2 : 0;
 const portraitBase = (frame) =>
-  frame === 'blink' ? 'idle' : frame.startsWith('feeding_') ? 'feeding_base' : frame;
+  ['blink', 'idle_moss'].includes(frame)
+    ? 'idle'
+    : frame.startsWith('feeding_')
+      ? 'feeding_base'
+      : frame;
 const portraitFace = (frame) => (frame === 'feeding_bite' ? 'feeding_base' : frame);
 const eyeDetailMask =
   'radial-gradient(ellipse 7.3% 5.3% at 43% 44.8%,#000 80%,transparent 100%),radial-gradient(ellipse 7.3% 5.3% at 60.8% 43.2%,#000 80%,transparent 100%)';
@@ -345,9 +350,11 @@ export class AvatarRenderer {
               : 'pinch_right'
           : state === 'idle' && p.listening
             ? 'listening'
-            : p.blink && state === 'idle'
-              ? 'blink'
-              : state;
+            : state === 'idle' && p.idleVariant && !p.pinchMood
+              ? 'idle_moss'
+              : p.blink && state === 'idle'
+                ? 'blink'
+                : state;
     let expression = p.pinchMood || 0;
     const dependencies = (name) => [
       portraitFace(name),
@@ -358,7 +365,9 @@ export class AvatarRenderer {
     // Hold the last complete portrait while the local PNG decodes. Never draw
     // a blank or partially loaded face; preload the whole meal as a group.
     if (!this.cache.prepare(wanted, time)) {
-      frame = this.current;
+      // Interacting with the surprise must dismiss it even if the next pose
+      // needs decoding. Its idle base is already resident and safe to show.
+      frame = this.current === 'idle_moss' && frame !== 'idle_moss' ? 'idle' : this.current;
       expression = this.expression;
     }
     if (p.meal)
